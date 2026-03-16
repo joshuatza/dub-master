@@ -30,6 +30,50 @@ export const volumes = writable({
 // Psy mode toggle for psybient features
 export const psyMode = writable(false);
 
+// Song builder - multiple tracks
+export const songTracks = writable([]);
+export const songName = writable('New Song');
+export const isBuildingSong = writable(false);
+
+// Add a track to the song
+export function addTrackToSong(trackIndex, bars = 16, volumes = null) {
+  songTracks.update(tracks => {
+    const track = TRACKS[trackIndex];
+    return [...tracks, {
+      id: Date.now() + Math.random(),
+      trackIndex,
+      name: track.name,
+      key: track.key,
+      bpm: track.bpm,
+      bars,
+      volumes: volumes || { drums: 0.7, bass: 1.0, guitar: 0.65, pad: 0.8, melodica: 0.5 }
+    }];
+  });
+}
+
+// Remove a track from the song
+export function removeTrackFromSong(trackId) {
+  songTracks.update(tracks => tracks.filter(t => t.id !== trackId));
+}
+
+// Move track up/down in the list
+export function moveTrack(trackId, direction) {
+  songTracks.update(tracks => {
+    const idx = tracks.findIndex(t => t.id === trackId);
+    if (idx === -1) return tracks;
+    const newIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (newIdx < 0 || newIdx >= tracks.length) return tracks;
+    const newTracks = [...tracks];
+    [newTracks[idx], newTracks[newIdx]] = [newTracks[newIdx], newTracks[idx]];
+    return newTracks;
+  });
+}
+
+// Clear all tracks
+export function clearSong() {
+  songTracks.set([]);
+}
+
 // Audio context and nodes (module-level state)
 let audioCtx = null;
 let sourceNode = null;

@@ -1,6 +1,7 @@
-import { SR, getScale } from './constants.js';
+import { SR, getScale, TRACKS } from './constants.js';
 import { b2s, placeAt } from './patterns.js';
 import { genDrums, genBass, genGuitar, genPad, genMelodica } from './patterns.js';
+import { chainTracks } from './album.js';
 import {
   synthReeseBass, synthAcidLine, synthArpeggio, synthGlitchPerc,
   synthSpectralPad, synthTextureFreeze, synthPsyRiser, synthPsyBassHit,
@@ -711,4 +712,36 @@ export function generateTrackWithPsyMode(cfg, bars, volumes) {
   }
 
   return { left: mixL, right: mixR, sampleRate: SR };
+}
+
+// Generate a complete song from multiple tracks
+export function generateSong(tracks, defaultVolumes, psyMode = false, onProgress = null) {
+  const trackAudios = [];
+
+  for (let i = 0; i < tracks.length; i++) {
+    const track = tracks[i];
+    const trackCfg = {
+      ...TRACKS[track.trackIndex],
+      bars: track.bars,
+      ...track.volumes
+    };
+
+    // Generate this track
+    const generator = psyMode ? generateTrackWithPsyMode : generateTrack;
+    const audio = generator(trackCfg, track.bars, track.volumes || defaultVolumes, psyMode);
+    trackAudios.push(audio);
+
+    // Report progress
+    if (onProgress) {
+      onProgress({
+        currentTrack: i + 1,
+        totalTracks: tracks.length,
+        trackName: track.name,
+        percent: ((i + 1) / tracks.length) * 100
+      });
+    }
+  }
+
+  // Chain all tracks together
+  return chainTracks(trackAudios);
 }

@@ -20,7 +20,7 @@ export {
   createEmptyPattern, clonePattern, toggleStep, setVelocity,
   getPatternNames, getPatternByKey
 } from './sequencer.js';
-export { generateTrack, generateTrackWithPsyMode, generateDubNebuMode } from './generator.js';
+export { generateTrack, generateTrackWithPsyMode, generateDubNebuMode, generateSong } from './generator.js';
 export { encodeWAV, downloadWAV } from './exporter.js';
 export {
   generateWaveform, generateWaveformStereo, getPositionFromClick, getPixelPosition,

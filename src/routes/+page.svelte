@@ -1,6 +1,7 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import { browser } from '$app/environment';
+  import { slide } from 'svelte/transition';
 
   // Components
   import TrackSelector from '$lib/components/TrackSelector.svelte';
@@ -10,6 +11,7 @@
   import AudioVisualizer from '$lib/three/AudioVisualizer.svelte';
   import DrumSequencer from '$lib/components/DrumSequencer.svelte';
   import Waveform from '$lib/components/Waveform.svelte';
+  import SongBuilder from '$lib/components/SongBuilder.svelte';
 
   // Stores
   import {
@@ -27,6 +29,39 @@
   import { getPatternByKey } from '$lib/audio/sequencer.js';
   import { formatTime } from '$lib/audio/waveform.js';
   import { conductReview, getQuickImpression } from '$lib/audio/conductor.js';
+  import { generateSong } from '$lib/audio/generator.js';
+
+  // Song builder state
+  let showSongBuilder = false;
+  let songGenerating = false;
+
+  async function handleGenerateSong(tracks, songName) {
+    if (songGenerating) return;
+
+    songGenerating = true;
+    isGenerating.set(true);
+    progress.set(`Building "${songName}"...`);
+
+    try {
+      const audio = generateSong(tracks, $volumes, $psyMode, (prog) => {
+        progress.set(`${prog.trackName} (${prog.currentTrack}/${prog.totalTracks})`);
+      });
+
+      audioData.set(audio);
+      audioBuffer = audio;
+      duration.set(audio.left.length / SR);
+      showWaveform = true;
+
+      progress.set('Song complete!');
+      setTimeout(() => progress.set(''), 2000);
+    } catch (e) {
+      progress.set('Error: ' + e.message);
+      console.error(e);
+    }
+
+    songGenerating = false;
+    isGenerating.set(false);
+  }
 
   let animationId;
   let startTimeRef = 0;
@@ -210,21 +245,45 @@
         </span>
       </div>
 
-      <!-- Psy Mode Toggle -->
-      <button
-        on:click={() => psyMode.update(v => !v)}
-        class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
-          {$psyMode
-            ? 'bg-dub-purple/20 border-dub-purple text-dub-purple'
-            : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
-      >
-        <span class="w-2 h-2 rounded-full {$psyMode ? 'bg-dub-purple animate-pulse' : 'bg-dub-muted'}"></span>
-        Psy Mode
-      </button>
+      <!-- Song Builder Toggle -->
+      <div class="flex items-center gap-2">
+        <button
+          on:click={() => showSongBuilder = !showSongBuilder}
+          class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
+            {showSongBuilder
+              ? 'bg-dub-gold/20 border-dub-gold text-dub-gold'
+              : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
+        >
+          <span class="w-2 h-2 rounded-full {showSongBuilder ? 'bg-dub-gold' : 'bg-dub-muted'}"></span>
+          Song Builder
+        </button>
+
+        <!-- Psy Mode Toggle -->
+        <button
+          on:click={() => psyMode.update(v => !v)}
+          class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
+            {$psyMode
+              ? 'bg-dub-purple/20 border-dub-purple text-dub-purple'
+              : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
+        >
+          <span class="w-2 h-2 rounded-full {$psyMode ? 'bg-dub-purple animate-pulse' : 'bg-dub-muted'}"></span>
+          Psy Mode
+        </button>
+      </div>
     </div>
   </div>
 
   <div class="max-w-[1200px] mx-auto p-5">
+    <!-- Song Builder (conditional) -->
+    {#if showSongBuilder}
+      <div class="mb-3" transition:slide>
+        <SongBuilder
+          onGenerate={handleGenerateSong}
+          isGenerating={songGenerating}
+        />
+      </div>
+    {/if}
+
     <!-- Track Selector -->
     <TrackSelector />
 
