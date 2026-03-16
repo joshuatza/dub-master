@@ -138,15 +138,30 @@ export function generateTrackWithPsyMode(cfg, bars, volumes) {
   const sectionSize = bars >= 16 ? 16 : 8;
   const numSections = Math.ceil(bars / (sectionSize / 4)); // in bars
 
-  // === BASE LAYERS ===
-  let drums = genDrums(bpm, bars, Math.min(drumDensity * 1.2, 1), character);
-  let bass = genBass(root, mode, bpm, bars, bassStyle, character);
-  let guitar = genGuitar(root, mode, bpm, bars, character);
-  let pad = genPad(root, mode, bpm, bars);
-  let melodica = genMelodica(root, mode, bpm, bars);
+  // === BASE LAYERS - DOUBLED FOR PSY MODE ===
+  // Double drums for more impact
+  let drums = genDrums(bpm, bars, Math.min(drumDensity * 1.4, 1), character);
+  let drums2 = genDrums(bpm, bars, Math.min(drumDensity * 1.2, 1), character); // Layer 2
 
-  // Ensure same length
-  [drums, bass, guitar, pad, melodica] = [drums, bass, guitar, pad, melodica].map(a => {
+  // Double bass - sub + melodic
+  let bass = genBass(root, mode, bpm, bars, bassStyle, character);
+  let bass2 = genBass(root, mode, bpm, bars, "melodic", character); // Layer 2
+
+  // Guitar + extra guitar layer
+  let guitar = genGuitar(root, mode, bpm, bars, character);
+  let guitar2 = genGuitar(root, mode, bpm, bars, character); // Layer 2
+
+  // Pad layers
+  let pad = genPad(root, mode, bpm, bars);
+  let pad2 = genPad(root, mode, bpm, bars); // Layer 2
+
+  // Double melodica for richness
+  let melodica = genMelodica(root, mode, bpm, bars);
+  let melodica2 = genMelodica(root, mode, bpm, bars); // Layer 2
+
+  // Ensure same length - ALL layers
+  const allBaseLayers = [drums, drums2, bass, bass2, guitar, guitar2, pad, pad2, melodica, melodica2];
+  [drums, drums2, bass, bass2, guitar, guitar2, pad, pad2, melodica, melodica2] = allBaseLayers.map(a => {
     if (a.length < total) {
       const b = new Float32Array(total);
       b.set(a);
@@ -283,23 +298,85 @@ export function generateTrackWithPsyMode(cfg, bars, volumes) {
     }
   }
 
+  // 8. REESE BASS LAYER 2 - Sub octave for depth
+  let reeseBass2 = new Float32Array(total);
+  const reesePattern2 = [sc[0] * 0.5, sc[0] * 0.5, sc[4] * 0.5, sc[3] * 0.5]; // One octave down
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+    const freq = reesePattern2[bar % reesePattern2.length];
+    const noteDur = barDur;
+
+    let volume = 0;
+    if (bar >= 4) volume = 0.8; // Full from bar 4 - deeper
+    else if (bar >= 2) volume = 0.4;
+
+    if (volume > 0) {
+      const note = synthReeseBass(freq, noteDur, 15); // More detune for width
+      for (let i = 0; i < note.length && barStart + i < total; i++) {
+        reeseBass2[barStart + i] += note[i] * volume;
+      }
+    }
+  }
+
+  // 9. EXTRA PERCUSSION LAYERS - Double the glitch
+  let glitchPerc2 = new Float32Array(total);
+  let glitchPerc3 = new Float32Array(total);
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+    const barEnd = Math.min(barStart + (barDur * SR) | 0, total);
+    const percDur = (barEnd - barStart) / SR;
+
+    // Layer 2 - different pattern
+    const note2 = synthGlitchPerc(percDur, bar % 2 === 0 ? "random" : "stutter");
+    for (let i = 0; i < note2.length && barStart + i < total; i++) {
+      glitchPerc2[barStart + i] += note2[i] * 0.2;
+    }
+
+    // Layer 3 - sparse fills on even bars
+    if (bar % 2 === 0) {
+      const note3 = synthGlitchPerc(percDur * 0.5, "stutter");
+      const offset = (barDur * 0.5 * SR) | 0;
+      for (let i = 0; i < note3.length && barStart + offset + i < total; i++) {
+        glitchPerc3[barStart + offset + i] += note3[i] * 0.15;
+      }
+    }
+  }
+
+  // 10. EXTRA SYNTH PAD - Detuned layer
+  let spectralPad2 = new Float32Array(total);
+  const padFreqs2 = [sc[0] * 1.002, sc[4] * 1.003, sc[7] * 0.998]; // Slight detune
+  const padDur2 = Math.min(bars * barDur, 60);
+  const spectralNote2 = synthSpectralPad(padFreqs2, padDur2);
+  for (let i = 0; i < spectralNote2.length && i < total; i++) {
+    spectralPad2[i] = spectralNote2[i] * 0.4;
+  }
+  for (let i = spectralNote2.length; i < total; i++) {
+    spectralPad2[i] = spectralPad2[i % spectralNote2.length];
+  }
+
   // === EFFECTS CHAIN ===
 
   // Heavy reverb on atmospheric elements
   spectralPad = psyReverb(spectralPad, 0.95, 0.6, 0.8);
+  spectralPad2 = psyReverb(spectralPad2, 0.98, 0.65, 0.85);
   textureFreeze = psyReverb(textureFreeze, 0.98, 0.7, 0.9);
 
   // Sidechain pumping on bass and pads (heavy psybient style)
-  reeseBass = sidechainHeavy(reeseBass, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.7);
+  reeseBass = sidechainHeavy(reeseBass, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.75);
+  reeseBass2 = sidechainHeavy(reeseBass2, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.8); // Deeper sidechain
   spectralPad = sidechainHeavy(spectralPad, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.4);
+  spectralPad2 = sidechainHeavy(spectralPad2, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.35);
 
-  // Dub delay throws on acid line
+  // Dub delay throws on acid line and arpeggio
   acidLine = delayThrow(acidLine, beatDur * 0.75, 0.65, 0.4, 0.15);
+  arpeggio = delayThrow(arpeggio, beatDur * 0.375, 0.5, 0.3, 0.1);
 
-  // Bitcrush on glitch percussion
+  // Bitcrush on all glitch percussion layers
   glitchPerc = bitCrush(glitchPerc, 6, 1);
+  glitchPerc2 = bitCrush(glitchPerc2, 5, 1);
+  glitchPerc3 = bitCrush(glitchPerc3, 4, 2);
 
-  // Filter automation on texture (gradual opening)
+  // Filter automation on textures (gradual opening)
   textureFreeze = filterSweepAuto(textureFreeze, 200, 1500, bars * barDur, 0.4);
 
   // Soft clip on bass for warmth
@@ -314,14 +391,14 @@ export function generateTrackWithPsyMode(cfg, bars, volumes) {
   const L = new Float32Array(total);
   const R = new Float32Array(total);
 
-  // Volume levels per section type
+  // Volume levels per section type - DOUBLED UP FOR PSY MODE
   const sectionMix = {
-    intro: { reese: 0, acid: 0, arp: 0, spectral: 0.6, glitch: 0, freeze: 0.8, drums: 0.2, bass: 0, pad: 0.3 },
-    build: { reese: 0.3, acid: 0, arp: 0.5, spectral: 0.7, glitch: 0.4, freeze: 0.6, drums: 0.6, bass: 0.3, pad: 0.5 },
-    drop: { reese: 0.9, acid: 0.7, arp: 0.6, spectral: 0.5, glitch: 0.8, freeze: 0.4, drums: 1.0, bass: 0.8, pad: 0.6 },
-    breakdown: { reese: 0.1, acid: 0.2, arp: 0.3, spectral: 0.8, glitch: 0.2, freeze: 0.9, drums: 0.1, bass: 0.1, pad: 0.7 },
-    build2: { reese: 0.5, acid: 0.4, arp: 0.5, spectral: 0.7, glitch: 0.5, freeze: 0.5, drums: 0.7, bass: 0.5, pad: 0.6 },
-    drop2: { reese: 1.0, acid: 0.8, arp: 0.7, spectral: 0.5, glitch: 0.9, freeze: 0.3, drums: 1.0, bass: 0.9, pad: 0.5 }
+    intro: { reese: 0, reese2: 0, acid: 0, arp: 0, spectral: 0.6, spectral2: 0.5, glitch: 0, glitch2: 0, glitch3: 0, freeze: 0.9, drums: 0.25, drums2: 0.15, bass: 0, bass2: 0, pad: 0.35, pad2: 0.3, melodica: 0.2, melodica2: 0.15 },
+    build: { reese: 0.35, reese2: 0.4, acid: 0, arp: 0.55, spectral: 0.75, spectral2: 0.6, glitch: 0.45, glitch2: 0.3, glitch3: 0.2, freeze: 0.7, drums: 0.65, drums2: 0.5, bass: 0.35, bass2: 0.25, pad: 0.55, pad2: 0.45, melodica: 0.35, melodica2: 0.25 },
+    drop: { reese: 1.0, reese2: 0.85, acid: 0.75, arp: 0.65, spectral: 0.55, spectral2: 0.5, glitch: 0.85, glitch2: 0.6, glitch3: 0.4, freeze: 0.45, drums: 1.0, drums2: 0.85, bass: 0.85, bass2: 0.7, pad: 0.65, pad2: 0.55, melodica: 0.45, melodica2: 0.35 },
+    breakdown: { reese: 0.15, reese2: 0.2, acid: 0.25, arp: 0.35, spectral: 0.85, spectral2: 0.75, glitch: 0.25, glitch2: 0.15, glitch3: 0.1, freeze: 1.0, drums: 0.15, drums2: 0.1, bass: 0.15, bass2: 0.1, pad: 0.75, pad2: 0.65, melodica: 0.5, melodica2: 0.4 },
+    build2: { reese: 0.55, reese2: 0.6, acid: 0.45, arp: 0.55, spectral: 0.75, spectral2: 0.65, glitch: 0.55, glitch2: 0.4, glitch3: 0.25, freeze: 0.6, drums: 0.75, drums2: 0.6, bass: 0.55, bass2: 0.45, pad: 0.65, pad2: 0.55, melodica: 0.4, melodica2: 0.3 },
+    drop2: { reese: 1.0, reese2: 0.9, acid: 0.85, arp: 0.75, spectral: 0.55, spectral2: 0.5, glitch: 0.9, glitch2: 0.7, glitch3: 0.5, freeze: 0.35, drums: 1.0, drums2: 0.9, bass: 0.9, bass2: 0.75, pad: 0.55, pad2: 0.5, melodica: 0.4, melodica2: 0.35 }
   };
 
   const vd = volumes.drums;
@@ -349,16 +426,25 @@ export function generateTrackWithPsyMode(cfg, bars, volumes) {
       const arpL = arpIdx < arpWide.length ? arpWide[arpIdx] : arpeggio[i] * 0.8;
       const arpR = arpIdx + 1 < arpWide.length ? arpWide[arpIdx + 1] : arpeggio[i];
 
-      // Compute common layer mix once
+      // Compute common layer mix once - ALL DOUBLED LAYERS
       const baseMix = drums[i] * vd * mix.drums +
+                      drums2[i] * vd * mix.drums2 +
                       bass[i] * vb * mix.bass +
+                      bass2[i] * vb * mix.bass2 +
                       guitar[i] * vg * 0.5 +
+                      guitar2[i] * vg * 0.4 +
                       pad[i] * vp * mix.pad +
-                      melodica[i] * vm * 0.3 +
+                      pad2[i] * vp * mix.pad2 +
+                      melodica[i] * vm * mix.melodica +
+                      melodica2[i] * vm * mix.melodica2 +
                       reeseBass[i] * mix.reese +
+                      reeseBass2[i] * mix.reese2 +
                       acidLine[i] * mix.acid * 0.6 +
                       spectralPad[i] * mix.spectral +
+                      spectralPad2[i] * mix.spectral2 +
                       glitchPerc[i] * mix.glitch +
+                      glitchPerc2[i] * mix.glitch2 +
+                      glitchPerc3[i] * mix.glitch3 +
                       textureFreeze[i] * mix.freeze +
                       risers[i] * 0.5;
 
