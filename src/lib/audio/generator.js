@@ -1,10 +1,10 @@
 import { SR, getScale } from './constants.js';
-import { b2s } from './patterns.js';
+import { b2s, placeAt } from './patterns.js';
 import { genDrums, genBass, genGuitar, genPad, genMelodica } from './patterns.js';
 import {
   synthReeseBass, synthAcidLine, synthArpeggio, synthGlitchPerc,
   synthSpectralPad, synthTextureFreeze, synthPsyRiser, synthPsyBassHit,
-  synthGranular
+  synthGranular, synthKick, synthSnare, synthRim, synthHHC, synthMelodica, synthSkank
 } from './instruments.js';
 import {
   dubDelay, reverb, chorus, haasWiden, sidechain,
@@ -95,6 +95,232 @@ export function generateTrack(cfg, bars, volumes, psyMode = false) {
   // Fade in/out
   const fadeIn = SR * 2 | 0;
   const fadeOut = SR * 3 | 0;
+  for (let i = 0; i < fadeIn && i < total; i++) {
+    const g = i / fadeIn;
+    L[i] *= g;
+    R[i] *= g;
+  }
+  for (let i = 0; i < fadeOut && total - fadeOut + i >= 0; i++) {
+    const g = 1 - i / fadeOut;
+    L[total - fadeOut + i] *= g;
+    R[total - fadeOut + i] *= g;
+  }
+
+  // Normalize
+  let peak = 0;
+  for (let i = 0; i < total; i++) {
+    peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  }
+  if (peak > 0) {
+    const g = 0.85 / peak;
+    for (let i = 0; i < total; i++) {
+      L[i] *= g;
+      R[i] *= g;
+    }
+  }
+
+  return { left: L, right: R, sampleRate: SR };
+}
+
+// Dub Nebula - Special Space Dub Reggae Mode
+export function generateDubNebuMode(cfg, bars, volumes) {
+  const { key: root, mode, bpm } = cfg;
+  const bl = b2s(1, bpm);
+  const total = bl * bars * 4;
+  const beatDur = 60 / bpm;
+  const barDur = beatDur * 4;
+
+  const sc = getScale(root, mode, 2, 14);
+
+  // === DUB NEBULA - CAVERNOUS SPACE DUB ===
+
+  // 1. CAVERNOUS BASS - Deep sub with lots of space
+  let bass = new Float32Array(total);
+  const bassPattern = [
+    { note: 0, dur: 2 }, { note: null, dur: 2 },
+    { note: 4, dur: 1.5 }, { note: null, dur: 2.5 },
+    { note: 0, dur: 3 }, { note: null, dur: 1 },
+    { note: 3, dur: 2 }, { note: null, dur: 2 }
+  ];
+
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+    let beatPos = 0;
+
+    for (const step of bassPattern) {
+      if (step.note !== null) {
+        const freq = sc[step.note] * 0.5; // Deep octave
+        const note = synthReeseBass(freq, step.dur * beatDur, 15);
+        const pos = barStart + (beatPos * beatDur * SR) | 0;
+        for (let i = 0; i < note.length && pos + i < total; i++) {
+          bass[pos + i] += note[i] * 0.9;
+        }
+      }
+      beatPos += step.dur;
+    }
+  }
+
+  // 2. CRISP SYNCOPATED DRUMS - Reggae one-drop with space
+  let drums = new Float32Array(total);
+  const kick = synthKick(0.5);
+  const snare = synthSnare(0.3);
+  const rim = synthRim();
+  const hhc = synthHHC();
+
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+
+    // One-drop pattern: kick on 3, snare on 3 with space
+    const kickPos = barStart + (2 * bl); // Beat 3
+    const snarePos = barStart + (2 * bl) + (bl / 2); // Slightly after
+    const rimPos = barStart + (3 * bl) + (bl / 2); // Off-beat
+
+    placeAt(drums, kick, kickPos, 0.85);
+    placeAt(drums, snare, snarePos, 0.6);
+    placeAt(drums, rim, rimPos, 0.4);
+
+    // Sparse hihat on off-beats
+    for (let beat = 0; beat < 4; beat++) {
+      if (beat % 2 === 1) {
+        const hhcPos = barStart + (beat * bl) + (bl / 2);
+        placeAt(drums, hhc, hhcPos, 0.3);
+      }
+    }
+  }
+
+  // 3. ECHO-LADEN GUITAR CHOPS - Dub skanks with heavy delay
+  let guitar = new Float32Array(total);
+  const chopPattern = [
+    { beat: 1.5, dur: 0.5 }, { beat: 3, dur: 0.5 },
+    { beat: 0, dur: 0.25 }, { beat: 2.5, dur: 0.75 },
+    { beat: 1, dur: 0.5 }, { beat: 3.5, dur: 0.5 }
+  ];
+
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+
+    // Syncopated chops
+    for (let i = 0; i < chopPattern.length; i++) {
+      const chop = chopPattern[i];
+      const chord = [sc[0], sc[4], sc[7]]; // Major triad
+      const chopSound = synthSkank(chord, chop.dur * beatDur);
+      const pos = barStart + (chop.beat * bl) | 0;
+
+      if (pos < total) {
+        for (let j = 0; j < chopSound.length && pos + j < total; j++) {
+          guitar[pos + j] += chopSound[j] * 0.5;
+        }
+      }
+    }
+  }
+
+  // Heavy dub delay on guitar
+  guitar = dubDelay(guitar, beatDur * 0.75, 0.7, 0.6, 1500);
+  guitar = reverb(guitar, 0.9, 0.5);
+
+  // 4. ANALOG SYNTHS & PSYCHEDELIC EFFECTS
+  let synth = new Float32Array(total);
+  let effects = new Float32Array(total);
+
+  // Swirling analog synth pad
+  for (let bar = 0; bar < bars; bar++) {
+    const barStart = bar * 4 * bl;
+    const note = sc[0] * 2; // One octave up
+    const pad = synthSpectralPad([note, note * 1.5], barDur);
+
+    for (let i = 0; i < pad.length && barStart + i < total; i++) {
+      synth[barStart + i] += pad[i] * 0.4;
+    }
+  }
+
+  // Psychedelic risers on transitions
+  const riserBars = [3, 7, 11, 15, 19, 23, 27, 31];
+  for (const bar of riserBars) {
+    if (bar < bars) {
+      const riserStart = bar * 4 * bl;
+      const riserLen = Math.min(barDur, (total - riserStart) / SR);
+      if (riserLen > 0) {
+        const riserNote = synthPsyRiser(riserLen, 100, 6000);
+        for (let i = 0; i < riserNote.length && riserStart + i < total; i++) {
+          effects[riserStart + i] += riserNote[i] * 0.35;
+        }
+      }
+    }
+  }
+
+  // Filter sweeps on synth
+  synth = filterSweepAuto(synth, 200, 4000, bars * barDur, 0.4);
+  synth = psyReverb(synth, 0.95, 0.6, 0.8);
+
+  // 5. SPARSE KEYS - Melodica fading in/out
+  let melodica = new Float32Array(total);
+  const keyPhrases = [
+    { bar: 1, note: 4, dur: 2 },
+    { bar: 3, note: 2, dur: 1.5 },
+    { bar: 6, note: 0, dur: 3 },
+    { bar: 10, note: 5, dur: 2 },
+    { bar: 14, note: 3, dur: 1.5 }
+  ];
+
+  for (const phrase of keyPhrases) {
+    if (phrase.bar < bars) {
+      const pos = phrase.bar * 4 * bl;
+      const freq = sc[phrase.note];
+      const note = synthMelodica(freq, phrase.dur * beatDur);
+
+      // Fade in/out envelope
+      const fadeSamples = (0.5 * SR) | 0;
+      for (let i = 0; i < note.length && pos + i < total; i++) {
+        let env = 1;
+        if (i < fadeSamples) env = i / fadeSamples;
+        if (i > note.length - fadeSamples) env = (note.length - i) / fadeSamples;
+        melodica[pos + i] += note[i] * env * 0.5;
+      }
+    }
+  }
+
+  // Heavy delay on melodica
+  melodica = dubDelay(melodica, beatDur * 0.5, 0.65, 0.5, 2000);
+  melodica = reverb(melodica, 0.85, 0.5);
+
+  // === EFFECTS CHAIN ===
+
+  // Bass sidechain and processing
+  bass = sidechainHeavy(bass, [1, 0, 0, 0, 1, 0, 0, 0], bpm, bars, 0.6);
+  bass = lp1(softClip(bass, 1.2), 200);
+
+  // === MIX ===
+  const L = new Float32Array(total);
+  const R = new Float32Array(total);
+
+  const vd = volumes.drums;
+  const vb = volumes.bass;
+  const vg = volumes.guitar;
+  const vp = volumes.pad;
+  const vm = volumes.melodica;
+
+  for (let i = 0; i < total; i++) {
+    const gL = guitar[i] * 0.7;
+    const gR = guitar[i];
+
+    L[i] = drums[i] * vd * 0.9 +
+           bass[i] * vb * 1.1 +
+           gL * vg +
+           synth[i] * vp * 0.9 +
+           melodica[i] * vm * 0.8 +
+           effects[i] * 0.4;
+
+    R[i] = drums[i] * vd * 0.9 +
+           bass[i] * vb * 1.1 +
+           gR * vg +
+           synth[i] * vp * 1.1 +
+           melodica[i] * vm * 0.8 +
+           effects[i] * 0.4;
+  }
+
+  // Fades
+  const fadeIn = SR * 3 | 0;
+  const fadeOut = SR * 4 | 0;
   for (let i = 0; i < fadeIn && i < total; i++) {
     const g = i / fadeIn;
     L[i] *= g;

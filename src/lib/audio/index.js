@@ -10,7 +10,9 @@ export {
   synthKick, synthSnare, synthRim, synthHHC, synthHHO,
   synthPerc, synthTabla, synthShaker, synthFrame,
   synthBass, synthSkank, synthPad, synthMelodica, synthOrgan,
-  synthFlute, synthSitar, synthKeys, synthGranular, synthFieldRec, synthPsyRiser
+  synthKeys, synthGranular, synthPsyRiser,
+  synthReeseBass, synthAcidLine, synthArpeggio, synthGlitchPerc,
+  synthSpectralPad, synthTextureFreeze, synthPsyBassHit
 } from './instruments.js';
 export { b2s, placeAt, genDrums, genBass, genGuitar, genPad, genMelodica } from './patterns.js';
 export {
@@ -18,7 +20,7 @@ export {
   createEmptyPattern, clonePattern, toggleStep, setVelocity,
   getPatternNames, getPatternByKey
 } from './sequencer.js';
-export { generateTrack, generateTrackWithPsyMode } from './generator.js';
+export { generateTrack, generateTrackWithPsyMode, generateDubNebuMode } from './generator.js';
 export { encodeWAV, downloadWAV } from './exporter.js';
 export {
   generateWaveform, generateWaveformStereo, getPositionFromClick, getPixelPosition,
