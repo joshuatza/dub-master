@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dub Master - Feature Test</title>
+    <style>
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: #0d0d0d;
+            color: #e8e6e3;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-title {
+            color: #e8a64e;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        button {
+            background: #e8a64e20;
+            border: 1px solid #e8a64e;
+            color: #e8a64e;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: inherit;
+            border-radius: 4px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #e8a64e40;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .output {
+            background: #0d0d0d;
+            border: 1px solid #333;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .success { color: #4ee8a6; }
+        .error { color: #ff6b6b; }
+        .info { color: #4ea6e8; }
+        input, textarea {
+            background: #0d0d0d;
+            border: 1px solid #333;
+            color: #e8e6e3;
+            padding: 8px;
+            font-family: inherit;
+            width: 100%;
+            box-sizing: border-box;
+            margin: 5px 0;
+        }
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            background: #ff444420;
+            border: 1px solid #ff4444;
+            color: #ff4444;
+            font-size: 10px;
+            border-radius: 4px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .progress-bar {
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e8a64e, #a64ee8);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎵 Dub Master - Feature Test Suite</h1>
+
+    <!-- Test 1: Procedural Generation -->
+    <div class="test-section">
+        <div class="test-title">1. Procedural Track Generation</div>
+        <p>Generates unique track configurations with random parameters.</p>
+        <button onclick="testProcedural()">Generate Random Track Config</button>
+        <div id="procedural-output" class="output">Click button to test...</div>
+    </div>
+
+    <!-- Test 2: Prompt Parser -->
+    <div class="test-section">
+        <div class="test-title">2. AI Prompt Parser (Offline Mode)</div>
+        <p>Parses natural language descriptions into track parameters.</p>
+        <textarea id="prompt-input" rows="2" placeholder="Describe your song...">Deep underwater dub with bubbling delays and whale-like bass</textarea>
+        <div>
+            <button onclick="testPromptParser(false)">Parse as Dub</button>
+            <button onclick="testPromptParser(true)">Parse as Psy</button>
+        </div>
+        <div id="parser-output" class="output">Enter a prompt and click parse...</div>
+    </div>
+
+    <!-- Test 3: Track Generation -->
+    <div class="test-section">
+        <div class="test-title">3. Audio Synthesis</div>
+        <p>Generates actual audio data from track configuration.</p>
+        <button onclick="testAudioGeneration()">Generate 16-bar Track</button>
+        <div id="audio-output" class="output">Click button to generate audio...</div>
+    </div>
+
+    <!-- Test 4: Radio Engine -->
+    <div class="test-section">
+        <div class="test-title">4. Radio Engine</div>
+        <p>Continuous playback with seamless crossfades between tracks.</p>
+        <div id="radio-status" style="margin-bottom: 10px;">
+            <span class="info">Status: Stopped</span>
+        </div>
+        <button onclick="startRadio()" id="start-radio-btn">▶ Start Radio</button>
+        <button onclick="stopRadio()" id="stop-radio-btn" disabled>⏹ Stop Radio</button>
+        <div>
+            <label>
+                <input type="checkbox" id="psy-mode"> Psy Mode
+            </label>
+        </div>
+        <div id="radio-output" class="output">Radio not started...</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="radio-progress" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <!-- Test 5: AI Integration -->
+    <div class="test-section">
+        <div class="test-title">5. AI Song Generator (Synthetic API)</div>
+        <p>Uses AI to generate song parameters from text prompts.</p>
+        <input type="password" id="api-key" placeholder="Enter Synthetic API key (optional)">
+        <textarea id="ai-prompt" rows="2" placeholder="Describe your song for AI...">Ethereal underwater journey with deep sub bass</textarea>
+        <div>
+            <button onclick="testAIGeneration()">Generate with AI</button>
+            <button onclick="useOfflineMode()">Use Offline Mode</button>
+        </div>
+        <div id="ai-output" class="output">Enter API key or use offline mode...</div>
+    </div>
+
+    <script type="module">
+        // Import modules
+        import * as procedural from './src/lib/audio/procedural.js';
+        import * as parser from './src/lib/audio/promptParser.js';
+        import * as generator from './src/lib/audio/generator.js';
+        import { RadioEngine } from './src/lib/audio/radio.js';
+        import * as synthetic from './src/lib/services/synthetic.js';
+
+        // Make available globally for button handlers
+        window.procedural = procedural;
+        window.parser = parser;
+        window.generator = generator;
+        window.RadioEngine = RadioEngine;
+        window.synthetic = synthetic;
+
+        let radioEngine = null;
+        let radioUpdateInterval = null;
+
+        // Test 1: Procedural Generation
+        window.testProcedural = function() {
+            const output = document.getElementById('procedural-output');
+            try {
+                const config = procedural.generateRandomTrackConfig();
+                output.innerHTML = `<span class="success">✓ Generated track:</span>
+
+Name: ${config.name}
+Key: ${config.key} ${config.mode}
+BPM: ${config.bpm}
+Character: ${config.character}
+Bass Style: ${config.bassStyle}
+Drum Density: ${config.drumDensity.toFixed(2)}
+Delay FB: ${config.delayFb.toFixed(2)}
+Reverb Size: ${config.reverbSize.toFixed(2)}
+
+Progression: [${config.progression?.join(', ')}]
+Seed: ${config.seed}`;
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+            }
+        };
+
+        // Test 2: Prompt Parser
+        window.testPromptParser = function(psyMode) {
+            const output = document.getElementById('parser-output');
+            const prompt = document.getElementById('prompt-input').value;
+            try {
+                const parsed = parser.parsePrompt(prompt, psyMode);
+                output.innerHTML = `<span class="success">✓ Parsed ${psyMode ? 'psy' : 'dub'} prompt:</span>
+
+Name: ${parsed.name}
+Key: ${parsed.key} ${parsed.mode}
+BPM: ${parsed.bpm}
+Character: ${parsed.character}
+Bass Style: ${parsed.bassStyle}
+Drum Density: ${parsed.drumDensity.toFixed(2)}
+Delay FB: ${parsed.delayFb.toFixed(2)}
+Reverb Size: ${parsed.reverbSize.toFixed(2)}`;
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+            }
+        };
+
+        // Test 3: Audio Generation
+        window.testAudioGeneration = function() {
+            const output = document.getElementById('audio-output');
+            try {
+                output.innerHTML = '<span class="info">Generating audio...</span>';
+
+                const config = procedural.generateRandomTrackConfig();
+                const volumes = { drums: 0.7, bass: 1.0, guitar: 0.65, pad: 0.8, melodica: 0.5 };
+
+                const startTime = performance.now();
+                const audio = generator.generateTrack(config, 16, volumes, false);
+                const duration = ((performance.now() - startTime) / 1000).toFixed(2);
+
+                const audioDuration = (audio.left.length / 44100).toFixed(2);
+
+                output.innerHTML = `<span class="success">✓ Audio generated in ${duration}s:</span>
+
+Left channel: ${audio.left.length.toLocaleString()} samples
+Right channel: ${audio.right.length.toLocaleString()} samples
+Duration: ${audioDuration}s
+Sample Rate: ${audio.sampleRate}
+
+Track: ${config.name} (${config.key} ${config.bpm}BPM)`;
+
+                // Store for potential playback
+                window.lastGeneratedAudio = audio;
+
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ Error: ${e.message}</span>
+${e.stack}`;
+            }
+        };
+
+        // Test 4: Radio Engine
+        window.startRadio = async function() {
+            const output = document.getElementById('radio-output');
+            const status = document.getElementById('radio-status');
+            const psyMode = document.getElementById('psy-mode').checked;
+
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+
+                if (ctx.state === 'suspended') {
+                    await ctx.resume();
+                }
+
+                radioEngine = new RadioEngine(ctx);
+
+                radioEngine.onTrackChange = (info) => {
+                    output.innerHTML += `\n<span class="success">▶ Now playing:</span> ${info.config.name} (${info.config.key} ${info.config.bpm}BPM)`;
+                    output.scrollTop = output.scrollHeight;
+                };
+
+                await radioEngine.start(psyMode);
+
+                status.innerHTML = '<span class="live-badge">● LIVE</span> Radio is playing';
+                document.getElementById('start-radio-btn').disabled = true;
+                document.getElementById('stop-radio-btn').disabled = false;
+                output.innerHTML = '<span class="success">✓ Radio started!</span>';
+
+                // Update progress
+                radioUpdateInterval = setInterval(() => {
+                    const progress = radioEngine.getProgress();
+                    document.getElementById('radio-progress').style.width = `${progress * 100}%`;
+                }, 100);
+
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+            }
+        };
+
+        window.stopRadio = function() {
+            if (radioEngine) {
+                radioEngine.stop();
+                radioEngine = null;
+            }
+            if (radioUpdateInterval) {
+                clearInterval(radioUpdateInterval);
+                radioUpdateInterval = null;
+            }
+
+            document.getElementById('radio-status').innerHTML = '<span class="info">Status: Stopped</span>';
+            document.getElementById('start-radio-btn').disabled = false;
+            document.getElementById('stop-radio-btn').disabled = true;
+            document.getElementById('radio-progress').style.width = '0%';
+            document.getElementById('radio-output').innerHTML += '\n<span class="info">Radio stopped</span>';
+        };
+
+        // Test 5: AI Generation
+        window.testAIGeneration = async function() {
+            const output = document.getElementById('ai-output');
+            const prompt = document.getElementById('ai-prompt').value;
+            const apiKey = document.getElementById('api-key').value;
+
+            if (apiKey) {
+                synthetic.setApiKey(apiKey);
+            }
+
+            if (!synthetic.isApiKeyConfigured()) {
+                output.innerHTML = '<span class="error">✗ No API key configured. Use offline mode instead.</span>';
+                return;
+            }
+
+            try {
+                output.innerHTML = '<span class="info">Sending to AI...</span>';
+
+                const result = await synthetic.generateSongDescription(prompt, { psyMode: false });
+
+                output.innerHTML = `<span class="success">✓ AI Generated:</span>
+
+Name: ${result.name}
+Description: ${result.description}
+Key: ${result.key} ${result.mode}
+BPM: ${result.bpm}
+Character: ${result.character}
+Mood: ${result.mood}
+Instruments: ${result.instruments?.join(', ')}
+
+Bass Style: ${result.bassStyle}
+Drum Density: ${result.drumDensity}
+Delay FB: ${result.delayFb}
+Reverb Size: ${result.reverbSize}`;
+
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ API Error: ${e.message}</span>`;
+            }
+        };
+
+        window.useOfflineMode = function() {
+            const output = document.getElementById('ai-output');
+            const prompt = document.getElementById('ai-prompt').value;
+
+            try {
+                const parsed = parser.parsePrompt(prompt, false);
+                const validated = parser.validateTrackConfig(parsed);
+
+                output.innerHTML = `<span class="success">✓ Offline Mode (Prompt Parser):</span>
+
+Name: ${validated.name}
+Key: ${validated.key} ${validated.mode}
+BPM: ${validated.bpm}
+Character: ${validated.character}
+Bass Style: ${validated.bassStyle}
+Drum Density: ${validated.drumDensity.toFixed(2)}
+Delay FB: ${validated.delayFb.toFixed(2)}
+Reverb Size: ${validated.reverbSize.toFixed(2)}
+
+<span class="info">(No API call made - parsed locally)</span>`;
+
+            } catch (e) {
+                output.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+            }
+        };
+
+        // Run initial tests
+        console.log('Test suite loaded. Click buttons to run tests.');
+    </script>
+</body>
+</html>

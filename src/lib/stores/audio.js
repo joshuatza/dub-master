@@ -1,5 +1,9 @@
 import { writable, derived } from 'svelte/store';
+import { browser } from '$app/environment';
 import { TRACKS } from '$lib/audio/constants.js';
+
+// Note: Tracks are stored in Cloudflare KV (server-side)
+// See src/lib/services/tracksApi.js for the API client
 
 // Audio state
 export const selectedTrack = writable(0);
@@ -12,11 +16,29 @@ export const playTime = writable(0);
 export const duration = writable(0);
 export const analyzerData = writable(new Uint8Array(256));
 
-// Track configuration derived from selected track
+// Custom track configuration for AI-generated or user-modified tracks
+export const customTrackConfig = writable(null);
+
+// Track configuration derived from selected track (or custom config)
 export const trackCfg = derived(
-  selectedTrack,
-  $selectedTrack => ({ ...TRACKS[$selectedTrack] })
+  [selectedTrack, customTrackConfig],
+  ([$selectedTrack, $customTrackConfig]) => {
+    if ($customTrackConfig) {
+      return $customTrackConfig;
+    }
+    return { ...TRACKS[$selectedTrack] };
+  }
 );
+
+// Set a custom track configuration (used by AI generator)
+export function setCustomTrackConfig(config) {
+  customTrackConfig.set(config);
+}
+
+// Clear custom track config and return to preset selection
+export function clearCustomTrackConfig() {
+  customTrackConfig.set(null);
+}
 
 // Volume mixer
 export const volumes = writable({

@@ -629,3 +629,354 @@ export function synthPsyRiser(dur, startFreq = 200, endFreq = 8000) {
 
   return scale(filtered, 0.4);
 }
+
+// === PSYBIENT V6 - THE DELAY BETWEEN WORLDS INSTRUMENTS ===
+
+// 1. Melodica Lead - lonely, descending melodies with vibrato
+export function synthMelodicaLead(freq, dur, vibrato = 0.03) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    // Vibrato modulation
+    const vib = Math.sin(2 * Math.PI * 5 * t) * vibrato;
+    const phase = 2 * Math.PI * freq * t * (1 + vib);
+
+    // Square + sine blend for breathy character
+    const sq = ((t * freq * (1 + vib)) % 1) < 0.5 ? 0.5 : -0.5;
+    const sin = Math.sin(phase);
+
+    out[i] = sq * 0.3 + sin * 0.5;
+  }
+
+  // Breath noise texture using harmonics
+  const breath = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    breath[i] = (
+      Math.sin(2 * Math.PI * 800 * t) * 0.05 +
+      Math.sin(2 * Math.PI * 1200 * t) * 0.03
+    ) * Math.exp(-2 * t);
+  }
+
+  const mixed = mix(out, breath, 0.3);
+  return mulEnv(lp1(mixed, 2800), adsr(n, 0.06, 0.15, 0.7, 0.25));
+}
+
+// 2. Sitar Drone - Indian string drone with sympathetic resonance
+export function synthSitarDrone(freq, dur) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Main buzzing string (saw-like with amplitude modulation)
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const buzz = Math.sin(2 * Math.PI * freq * t) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 15 * t));
+    out[i] = buzz * 0.5;
+  }
+
+  // Sympathetic resonance strings
+  const sympathetic = new Float32Array(n);
+  const ratios = [1, 1.125, 1.25, 1.5, 2]; // Just intonation intervals
+  for (const ratio of ratios) {
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      sympathetic[i] += Math.sin(2 * Math.PI * freq * ratio * t) * 0.1 * Math.exp(-t * 0.5);
+    }
+  }
+
+  // String buzz texture using harmonics
+  const buzz = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    buzz[i] = (
+      Math.sin(2 * Math.PI * freq * 2 * t) * 0.2 +
+      Math.sin(2 * Math.PI * freq * 3 * t) * 0.15 +
+      Math.sin(2 * Math.PI * freq * 4 * t) * 0.1
+    ) * Math.sin(2 * Math.PI * 12 * t) * 0.5;
+  }
+
+  const combined = mix(mix(out, sympathetic, 0.6), buzz, 0.4);
+  return mulEnv(lp1(combined, 3500), adsr(n, 0.1, 0.5, 0.8, 2.0));
+}
+
+// 3. Tibetan Singing Bowl - metallic overtone drones
+export function synthSingingBowl(freq, dur) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // FM synthesis for metallic character
+  const harmonics = [1, 2.76, 5.4, 8.4]; // Bowl harmonic series
+  const harmonicAmps = [0.5, 0.3, 0.2, 0.1];
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    let sample = 0;
+
+    for (let h = 0; h < harmonics.length; h++) {
+      const f = freq * harmonics[h];
+      // FM modulation for metallic ring
+      const mod = Math.sin(2 * Math.PI * f * 0.5 * t) * 2;
+      sample += Math.sin(2 * Math.PI * f * t + mod) * harmonicAmps[h];
+    }
+
+    // Long exponential decay
+    const env = Math.exp(-t * 1.5);
+    out[i] = sample * env * 0.6;
+  }
+
+  return lp1(out, 3000);
+}
+
+// 4. Theremin-style Lead - pure sine with portamento/glide
+export function synthTheremin(freq, dur, glide = 0.1) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Glide from slightly lower pitch
+  const startFreq = freq * (1 - glide * 0.5);
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const progress = Math.min(t / 0.3, 1); // Glide over 300ms
+    const currentFreq = startFreq + (freq - startFreq) * progress;
+
+    // Vibrato starts after attack
+    const vibDepth = t > 0.1 ? 0.02 : 0;
+    const vib = Math.sin(2 * Math.PI * 6 * t) * vibDepth;
+
+    out[i] = Math.sin(2 * Math.PI * currentFreq * t * (1 + vib)) * 0.7;
+  }
+
+  return mulEnv(out, adsr(n, 0.15, 0.3, 0.9, 0.4));
+}
+
+// 5. Gated Snare - 80s drum sound with heavy gated reverb simulation
+export function synthGatedSnare(dur = 0.4) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Tone body
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    out[i] = Math.sin(2 * Math.PI * 180 * t) * Math.exp(-8 * t) * 0.4;
+  }
+
+  // Noise-like texture using high harmonics
+  const texture = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    texture[i] = (
+      Math.sin(2 * Math.PI * 900 * t) * 0.3 +
+      Math.sin(2 * Math.PI * 1400 * t) * 0.25 +
+      Math.sin(2 * Math.PI * 2200 * t) * 0.2
+    ) * Math.exp(-10 * t);
+  }
+
+  const combined = mix(out, texture, 0.7);
+
+  // Gated reverb simulation - sharp cutoff
+  const gateTime = 0.12; // 120ms gate
+  const gated = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    if (t < gateTime) {
+      gated[i] = combined[i];
+    } else {
+      // Sharp gate close with minimal tail
+      gated[i] = combined[i] * 0.05 * Math.exp(-20 * (t - gateTime));
+    }
+  }
+
+  return scale(gated, 0.6);
+}
+
+// 6. Hand Drums - bongo/conga-style percussion
+export function synthHandDrum(dur = 0.25, tone = 'open') {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Base frequency based on tone
+  const baseFreq = tone === 'open' ? 220 : 180;
+  const decay = tone === 'open' ? 8 : 12;
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const freq = baseFreq + 100 * Math.exp(-decay * t);
+
+    // Rich harmonic content
+    const harmonic = (
+      Math.sin(2 * Math.PI * freq * t) * 0.5 +
+      Math.sin(2 * Math.PI * freq * 1.5 * t) * 0.25 +
+      Math.sin(2 * Math.PI * freq * 2.5 * t) * 0.15
+    );
+
+    out[i] = harmonic * Math.exp(-decay * t);
+  }
+
+  // Slap component for attack
+  const slap = new Float32Array(n);
+  for (let i = 0; i < Math.min(n, 500); i++) {
+    const t = i / SR;
+    slap[i] = Math.sin(2 * Math.PI * 800 * t) * Math.exp(-50 * t) * 0.3;
+  }
+
+  return scale(mix(out, slap, 0.4), 0.5);
+}
+
+// 7. Brushed Percussion - jazz-style brushed snare/cymbal
+export function synthBrushed(dur = 0.3) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Use high frequency harmonics to simulate brush texture
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    // Multiple sines to create "airy" texture
+    out[i] = (
+      Math.sin(2 * Math.PI * 3000 * t) * 0.15 +
+      Math.sin(2 * Math.PI * 4500 * t) * 0.12 +
+      Math.sin(2 * Math.PI * 6000 * t) * 0.08 +
+      Math.sin(2 * Math.PI * 8000 * t) * 0.05
+    ) * Math.exp(-6 * t) * (0.8 + 0.2 * Math.sin(2 * Math.PI * 20 * t));
+  }
+
+  return scale(out, 0.35);
+}
+
+// 8. Muted Trumpet - Miles-style muted brass
+export function synthTrumpet(freq, dur, muted = true) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Harmonic series for brass
+  const harmonics = muted ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6];
+  const harmonicAmps = muted ? [0.5, 0.3, 0.15, 0.05] : [0.4, 0.3, 0.2, 0.15, 0.1, 0.05];
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    let sample = 0;
+
+    for (let h = 0; h < harmonics.length; h++) {
+      const f = freq * harmonics[h];
+      sample += Math.sin(2 * Math.PI * f * t) * harmonicAmps[h];
+    }
+
+    out[i] = sample;
+  }
+
+  // Wah-wah mute effect (if muted)
+  if (muted) {
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const wah = 0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * t);
+      out[i] *= wah;
+    }
+  }
+
+  return mulEnv(lp1(out, muted ? 1800 : 3500), adsr(n, 0.03, 0.15, 0.7, 0.3));
+}
+
+// 9. Clavinet - wah-stabby funk keyboard
+export function synthClavinet(freq, dur) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  // Bright, plucked character
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const phase = (t * freq) % 1;
+
+    // Saw-like with sharp attack
+    const saw = 2 * phase - 1;
+    const sqr = phase < 0.5 ? 0.8 : -0.8;
+
+    out[i] = saw * 0.4 + sqr * 0.3;
+  }
+
+  // Add upper harmonics for brightness
+  const harmonics = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    harmonics[i] = (
+      Math.sin(2 * Math.PI * freq * 2 * t) * 0.25 +
+      Math.sin(2 * Math.PI * freq * 3 * t) * 0.15 +
+      Math.sin(2 * Math.PI * freq * 4 * t) * 0.1
+    ) * Math.exp(-10 * t);
+  }
+
+  const combined = mix(out, harmonics, 0.5);
+  return mulEnv(lp1(combined, 4000), adsr(n, 0.002, 0.08, 0.3, 0.15));
+}
+
+// 10. Detuned Analog Pad - drifting oscillators
+export function synthDetunedPad(freqs, dur, drift = 0.003) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  freqs.forEach((baseFreq, idx) => {
+    // Multiple detuned oscillators per note
+    const detunes = [0, drift, -drift, drift * 2];
+    const amps = [0.3, 0.25, 0.25, 0.2];
+
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      let sample = 0;
+
+      for (let d = 0; d < detunes.length; d++) {
+        const f = baseFreq * (1 + detunes[d] * Math.sin(2 * Math.PI * 0.2 * t + idx));
+        sample += Math.sin(2 * Math.PI * f * t) * amps[d];
+      }
+
+      out[i] += sample * 0.3;
+    }
+  });
+
+  return mulEnv(lp1(out, 2000), adsr(n, 0.8, 0.5, 0.75, 1.5));
+}
+
+// 11. Sine Sweep - pure frequency sweeps as melody
+export function synthSineSweep(startFreq, endFreq, dur) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    // Exponential frequency sweep
+    const freq = startFreq * Math.exp(Math.log(endFreq / startFreq) * t);
+
+    // Phase accumulation
+    let phase = 0;
+    if (i > 0) {
+      phase = (out[i - 1] > 0 ? Math.asin(Math.min(1, out[i - 1] / 0.7)) : 0);
+    }
+    phase += 2 * Math.PI * freq / SR;
+
+    out[i] = Math.sin(phase) * 0.7;
+  }
+
+  return out;
+}
+
+// 12. Radio Static - tuned noise with AM radio artifacts
+export function synthRadioStatic(dur) {
+  const n = (dur * SR) | 0;
+  const out = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+
+    // Tuned noise using multiple sines
+    const carrier = Math.sin(2 * Math.PI * 1000 * t);
+    const noise1 = Math.sin(2 * Math.PI * 2500 * t) * Math.sin(2 * Math.PI * 300 * t);
+    const noise2 = Math.sin(2 * Math.PI * 4000 * t) * Math.sin(2 * Math.PI * 150 * t);
+
+    // Fragmentary nature - periodic dropouts
+    const dropout = Math.sin(2 * Math.PI * 0.7 * t) > 0.3 ? 1 : 0.1;
+
+    out[i] = (carrier * 0.2 + noise1 * 0.15 + noise2 * 0.1) * dropout;
+  }
+
+  return scale(out, 0.4);
+}

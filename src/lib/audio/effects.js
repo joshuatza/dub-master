@@ -74,7 +74,7 @@ export function chorus(sig, rate = 0.5, depth = 0.003, voices = 3, wet = 0.5) {
   return out;
 }
 
-export function springReverb(sig, wet = 0.4) {
+export function springReverb(sig, wet = 0.4, boing = true) {
   // Emulates a spring reverb tank with distinct metallic character
   const out = new Float32Array(sig.length);
   const delays = [0.042, 0.048, 0.054, 0.061, 0.068, 0.075];
@@ -84,6 +84,19 @@ export function springReverb(sig, wet = 0.4) {
     const ds = (delays[j] * SR) | 0;
     for (let i = 0; i + ds < sig.length; i++) {
       out[i + ds] += sig[i] * gains[j];
+    }
+  }
+
+  // Add "boing" artifacts - resonant ringing
+  if (boing) {
+    const boingFreqs = [420, 650, 880];
+    for (let i = 0; i < sig.length; i++) {
+      const t = i / SR;
+      let boingSig = 0;
+      for (const f of boingFreqs) {
+        boingSig += Math.sin(2 * Math.PI * f * t) * Math.exp(-8 * t) * 0.05;
+      }
+      out[i] += boingSig * Math.abs(sig[i] || 0);
     }
   }
 
@@ -440,5 +453,228 @@ export function psyReverb(sig, size = 0.9, wet = 0.5, diffusion = 0.7) {
   for (let i = 0; i < sig.length; i++) {
     out[i] = sig[i] * (1 - wet) + filtered[i] * wet;
   }
+  return out;
+}
+
+// === PSYBIENT V6 - THE DELAY BETWEEN WORLDS EFFECTS ===
+
+// 13. Enhanced Tape Delay with saturation and wow/flutter
+export function tapeDelay(sig, time = 0.375, fb = 0.6, wet = 0.5, filt = 2000, saturation = 0.3, wow = 0.002) {
+  const ds = (time * SR) | 0;
+  const out = new Float32Array(sig.length);
+  const buf = new Float32Array(sig.length + ds * 8);
+
+  for (let i = 0; i < sig.length; i++) buf[i] = sig[i];
+
+  for (let r = 1; r <= 6; r++) {
+    const off = ds * r;
+    const g = fb ** r;
+
+    for (let i = 0; i < sig.length && i + off < buf.length; i++) {
+      // Wow/flutter modulation
+      const t = i / SR;
+      const flutter = Math.sin(2 * Math.PI * 0.5 * t) * wow * SR;
+      const actualOff = Math.max(0, (off + flutter) | 0);
+
+      if (i + actualOff < buf.length) {
+        buf[i + actualOff] += sig[i] * g;
+      }
+    }
+  }
+
+  // Apply saturation to delayed signal
+  const delayed = buf.slice(0, sig.length);
+  for (let i = 0; i < delayed.length; i++) {
+    // Soft saturation
+    const x = delayed[i];
+    delayed[i] = x * (1 + saturation) / (1 + saturation * Math.abs(x));
+  }
+
+  const w = lp1(delayed, filt);
+  for (let i = 0; i < sig.length; i++) {
+    out[i] = sig[i] * (1 - wet) + w[i] * wet;
+  }
+  return out;
+}
+
+// 15. Cathedral/Church Reverb - massive sacred space
+export function cathedralReverb(sig, size = 0.95, wet = 0.5) {
+  const out = new Float32Array(sig.length);
+  // Longer delays for cathedral space
+  const delays = [0.08, 0.12, 0.18, 0.25, 0.35, 0.5, 0.7, 0.95];
+  const gains = delays.map((_, i) => 0.6 * (size ** (i * 0.4)));
+
+  for (let j = 0; j < delays.length; j++) {
+    const ds = (delays[j] * size * SR) | 0;
+    for (let i = 0; i + ds < sig.length; i++) {
+      out[i + ds] += sig[i] * gains[j];
+    }
+  }
+
+  // High density, long tail
+  const filtered = lp1(out, 5000);
+  for (let i = 0; i < sig.length; i++) {
+    out[i] = sig[i] * (1 - wet) + filtered[i] * wet;
+  }
+  return out;
+}
+
+// 16. Rotary Speaker - Leslie speaker simulation with doppler
+export function rotarySpeaker(sig, rate = 0.8, depth = 0.003) {
+  const out = new Float32Array(sig.length);
+
+  for (let i = 0; i < sig.length; i++) {
+    const t = i / SR;
+    // Doppler pitch shift simulation via delay modulation
+    const delayMod = depth * SR * Math.sin(2 * Math.PI * rate * t);
+    const readPos = i - delayMod;
+
+    const idx = readPos | 0;
+    const frac = readPos - idx;
+
+    if (idx >= 0 && idx + 1 < sig.length) {
+      // Interpolated read
+      out[i] = sig[idx] * (1 - frac) + sig[idx + 1] * frac;
+    } else if (idx >= 0 && idx < sig.length) {
+      out[i] = sig[idx];
+    }
+  }
+
+  // AM modulation for "chop" effect
+  for (let i = 0; i < sig.length; i++) {
+    const t = i / SR;
+    const chop = 0.7 + 0.3 * Math.sin(2 * Math.PI * rate * t);
+    out[i] *= chop;
+  }
+
+  return scale(out, 1.1); // Compensate for volume loss
+}
+
+// 17. Phaser - slow sweeping phase on full mix
+export function phaser(sig, rate = 0.1, depth = 0.6, stages = 6) {
+  const out = new Float32Array(sig.length);
+  const allpasses = new Array(stages).fill(0);
+
+  for (let i = 0; i < sig.length; i++) {
+    const t = i / SR;
+    // LFO-modulated allpass filter frequencies
+    const lfo = 0.5 + 0.5 * Math.sin(2 * Math.PI * rate * t);
+    const freq = 200 + lfo * 3000; // 200Hz to 3200Hz sweep
+
+    let sample = sig[i];
+    const input = sample;
+
+    // Cascade allpass stages
+    for (let s = 0; s < stages; s++) {
+      const stageFreq = freq * (1 + s * 0.2); // Spread frequencies
+      const rc = 1 / (2 * Math.PI * stageFreq);
+      const a = (1 / SR) / (rc + 1 / SR);
+
+      // Allpass: y[n] = a * (x[n] + y[n-1]) - x[n-1]
+      const yPrev = allpasses[s];
+      allpasses[s] = a * (sample + yPrev) - (s > 0 ? allpasses[s - 1] : input);
+      sample = allpasses[s];
+    }
+
+    // Mix dry and phased signal
+    out[i] = sig[i] * (1 - depth * 0.5) + sample * depth * 0.5;
+  }
+
+  return out;
+}
+
+// 18. Auto-Wah - envelope follower filter
+export function autoWah(sig, sensitivity = 0.5, minFreq = 300, maxFreq = 3000) {
+  const out = new Float32Array(sig.length);
+  let envelope = 0;
+  let y = 0;
+
+  const attack = 0.001; // 1ms attack
+  const release = 0.15; // 150ms release
+  const attackCoeff = 1 - Math.exp(-1 / (attack * SR));
+  const releaseCoeff = 1 - Math.exp(-1 / (release * SR));
+
+  for (let i = 0; i < sig.length; i++) {
+    // Envelope follower (full wave rectification + smoothing)
+    const rectified = Math.abs(sig[i]);
+    if (rectified > envelope) {
+      envelope += attackCoeff * (rectified - envelope);
+    } else {
+      envelope += releaseCoeff * (rectified - envelope);
+    }
+
+    // Map envelope to filter frequency
+    const freq = minFreq + (maxFreq - minFreq) * Math.min(envelope * sensitivity * 5, 1);
+    const rc = 1 / (2 * Math.PI * freq);
+    const a = (1 / SR) / (rc + 1 / SR);
+
+    y += a * (sig[i] - y);
+    out[i] = y * 2; // Gain compensation
+  }
+
+  return out;
+}
+
+// 19. Reverse Reverb - backwards swell FX
+export function reverseReverb(sig, time = 1.0) {
+  const n = sig.length;
+  const out = new Float32Array(n);
+  const delaySamples = (time * SR) | 0;
+
+  // Create reversed decay envelope
+  const decay = new Float32Array(delaySamples);
+  for (let i = 0; i < delaySamples; i++) {
+    // Exponential swell (backwards decay)
+    decay[i] = Math.exp(-3 * (1 - i / delaySamples));
+  }
+
+  // Convolve with reversed impulse
+  for (let i = 0; i < n; i++) {
+    let sum = sig[i] * 0.5; // Dry signal
+
+    for (let d = 0; d < delaySamples && i + d < n; d++) {
+      sum += sig[i] * decay[d] * 0.3;
+    }
+
+    out[i] = sum;
+  }
+
+  // Apply filtering for smooth swell
+  return lp1(out, 4000);
+}
+
+// 20. Polyrhythmic Delay - multiple delays at different tempos
+export function polyrhythmicDelay(sig, times, feedbacks, wet = 0.4) {
+  const out = new Float32Array(sig.length);
+
+  // Mix multiple delay lines
+  times.forEach((time, idx) => {
+    const fb = feedbacks[idx] || 0.5;
+    const ds = (time * SR) | 0;
+    const delayLine = new Float32Array(sig.length + ds * 4);
+
+    // Fill with original
+    for (let i = 0; i < sig.length; i++) delayLine[i] = sig[i];
+
+    // Multiple taps
+    for (let r = 1; r <= 4; r++) {
+      const off = ds * r;
+      const g = fb ** r;
+      for (let i = 0; i < sig.length && i + off < delayLine.length; i++) {
+        delayLine[i + off] += sig[i] * g;
+      }
+    }
+
+    // Mix into output
+    for (let i = 0; i < sig.length; i++) {
+      out[i] += delayLine[i] * (0.5 / times.length);
+    }
+  });
+
+  // Mix dry and wet
+  for (let i = 0; i < sig.length; i++) {
+    out[i] = sig[i] * (1 - wet) + out[i] * wet;
+  }
+
   return out;
 }

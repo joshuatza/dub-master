@@ -121,8 +121,9 @@
     <div class="bg-dub-bg border border-dub-border rounded p-3 mb-3" transition:slide>
       <div class="flex items-center gap-3 mb-3">
         <div>
-          <label class="text-[9px] text-dub-muted uppercase tracking-wider block mb-1">Track</label>
+          <label for="track-select" class="text-[9px] text-dub-muted uppercase tracking-wider block mb-1">Track</label>
           <select
+            id="track-select"
             bind:value={selectedTrackIndex}
             class="bg-dub-surface border border-dub-border rounded px-2 py-1 text-xs text-dub-text min-w-[150px]"
           >

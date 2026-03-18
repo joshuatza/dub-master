@@ -1,0 +1,241 @@
+{
+  "kicks": [
+    {
+      "name": "psy_kick_1",
+      "path": "kicks/psy_kick_1.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_1.wav"
+    },
+    {
+      "name": "psy_kick_2",
+      "path": "kicks/psy_kick_2.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_2.wav"
+    },
+    {
+      "name": "psy_kick_3",
+      "path": "kicks/psy_kick_3.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_3.wav"
+    },
+    {
+      "name": "psy_kick_4",
+      "path": "kicks/psy_kick_4.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_4.wav"
+    },
+    {
+      "name": "psy_kick_5",
+      "path": "kicks/psy_kick_5.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_5.wav"
+    },
+    {
+      "name": "psy_kick_6",
+      "path": "kicks/psy_kick_6.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_6.wav"
+    },
+    {
+      "name": "psy_kick_7",
+      "path": "kicks/psy_kick_7.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_7.wav"
+    },
+    {
+      "name": "psy_kick_8",
+      "path": "kicks/psy_kick_8.wav",
+      "url": "https://samples.dub.jtstack.net/kicks/psy_kick_8.wav"
+    }
+  ],
+  "snares": [
+    {
+      "name": "psy_snare_1",
+      "path": "snares/psy_snare_1.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_1.wav"
+    },
+    {
+      "name": "psy_snare_2",
+      "path": "snares/psy_snare_2.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_2.wav"
+    },
+    {
+      "name": "psy_snare_3",
+      "path": "snares/psy_snare_3.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_3.wav"
+    },
+    {
+      "name": "psy_snare_4",
+      "path": "snares/psy_snare_4.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_4.wav"
+    },
+    {
+      "name": "psy_snare_5",
+      "path": "snares/psy_snare_5.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_5.wav"
+    },
+    {
+      "name": "psy_snare_6",
+      "path": "snares/psy_snare_6.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_6.wav"
+    },
+    {
+      "name": "psy_snare_7",
+      "path": "snares/psy_snare_7.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_7.wav"
+    },
+    {
+      "name": "psy_snare_8",
+      "path": "snares/psy_snare_8.wav",
+      "url": "https://samples.dub.jtstack.net/snares/psy_snare_8.wav"
+    }
+  ],
+  "hihats": [
+    {
+      "name": "psy_hihat_closed_1",
+      "path": "hihats/psy_hihat_closed_1.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_closed_1.wav"
+    },
+    {
+      "name": "psy_hihat_closed_2",
+      "path": "hihats/psy_hihat_closed_2.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_closed_2.wav"
+    },
+    {
+      "name": "psy_hihat_closed_3",
+      "path": "hihats/psy_hihat_closed_3.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_closed_3.wav"
+    },
+    {
+      "name": "psy_hihat_open_1",
+      "path": "hihats/psy_hihat_open_1.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_open_1.wav"
+    },
+    {
+      "name": "psy_hihat_open_2",
+      "path": "hihats/psy_hihat_open_2.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_open_2.wav"
+    },
+    {
+      "name": "psy_hihat_open_3",
+      "path": "hihats/psy_hihat_open_3.wav",
+      "url": "https://samples.dub.jtstack.net/hihats/psy_hihat_open_3.wav"
+    }
+  ],
+  "percussion": [
+    {
+      "name": "psy_perc_1",
+      "path": "percussion/psy_perc_1.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_1.wav"
+    },
+    {
+      "name": "psy_perc_2",
+      "path": "percussion/psy_perc_2.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_2.wav"
+    },
+    {
+      "name": "psy_perc_3",
+      "path": "percussion/psy_perc_3.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_3.wav"
+    },
+    {
+      "name": "psy_perc_4",
+      "path": "percussion/psy_perc_4.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_4.wav"
+    },
+    {
+      "name": "psy_perc_5",
+      "path": "percussion/psy_perc_5.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_5.wav"
+    },
+    {
+      "name": "psy_perc_6",
+      "path": "percussion/psy_perc_6.wav",
+      "url": "https://samples.dub.jtstack.net/percussion/psy_perc_6.wav"
+    }
+  ],
+  "bass": [
+    {
+      "name": "psy_bass_1",
+      "path": "bass/psy_bass_1.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_1.wav"
+    },
+    {
+      "name": "psy_bass_2",
+      "path": "bass/psy_bass_2.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_2.wav"
+    },
+    {
+      "name": "psy_bass_3",
+      "path": "bass/psy_bass_3.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_3.wav"
+    },
+    {
+      "name": "psy_bass_4",
+      "path": "bass/psy_bass_4.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_4.wav"
+    },
+    {
+      "name": "psy_bass_5",
+      "path": "bass/psy_bass_5.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_5.wav"
+    },
+    {
+      "name": "psy_bass_6",
+      "path": "bass/psy_bass_6.wav",
+      "url": "https://samples.dub.jtstack.net/bass/psy_bass_6.wav"
+    }
+  ],
+  "fx": [
+    {
+      "name": "impact_1",
+      "path": "fx/impact_1.wav",
+      "url": "https://samples.dub.jtstack.net/fx/impact_1.wav"
+    },
+    {
+      "name": "impact_2",
+      "path": "fx/impact_2.wav",
+      "url": "https://samples.dub.jtstack.net/fx/impact_2.wav"
+    },
+    {
+      "name": "impact_3",
+      "path": "fx/impact_3.wav",
+      "url": "https://samples.dub.jtstack.net/fx/impact_3.wav"
+    },
+    {
+      "name": "impact_4",
+      "path": "fx/impact_4.wav",
+      "url": "https://samples.dub.jtstack.net/fx/impact_4.wav"
+    },
+    {
+      "name": "riser_1",
+      "path": "fx/riser_1.wav",
+      "url": "https://samples.dub.jtstack.net/fx/riser_1.wav"
+    },
+    {
+      "name": "riser_2",
+      "path": "fx/riser_2.wav",
+      "url": "https://samples.dub.jtstack.net/fx/riser_2.wav"
+    },
+    {
+      "name": "riser_3",
+      "path": "fx/riser_3.wav",
+      "url": "https://samples.dub.jtstack.net/fx/riser_3.wav"
+    },
+    {
+      "name": "riser_4",
+      "path": "fx/riser_4.wav",
+      "url": "https://samples.dub.jtstack.net/fx/riser_4.wav"
+    }
+  ],
+  "textures": [
+    {
+      "name": "tape_hiss",
+      "path": "textures/tape_hiss.wav",
+      "url": "https://samples.dub.jtstack.net/textures/tape_hiss.wav"
+    },
+    {
+      "name": "vinyl_crackle",
+      "path": "textures/vinyl_crackle.wav",
+      "url": "https://samples.dub.jtstack.net/textures/vinyl_crackle.wav"
+    },
+    {
+      "name": "wind_ambience",
+      "path": "textures/wind_ambience.wav",
+      "url": "https://samples.dub.jtstack.net/textures/wind_ambience.wav"
+    }
+  ]
+}

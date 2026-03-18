@@ -298,3 +298,266 @@ export function genMelodica(root, mode, bpm, bars) {
   }
   return out;
 }
+
+// ============================================================================
+// Procedural Pattern Generation Functions
+// Used by RadioEngine for on-the-fly unique pattern generation
+// ============================================================================
+
+/**
+ * Generate a completely random drum pattern
+ * @param {Object} rng - Random generator (SeededRandom or Math.random wrapper)
+ * @returns {Object} Drum pattern with bar variations
+ */
+export function generateDrumPattern(rng) {
+  // Base one-drop pattern
+  const base = {
+    kick: [0, 0, 0, 0, 1, 0, 0, 0],   // Beat 3
+    snare: [0, 0, 0, 0, 0, 0, 1, 0],  // Beat 7
+    hihat: [1, 0, 1, 0, 1, 0, 1, 0]   // Eighths
+  };
+
+  // Add random variations
+  if (rng.chance(0.3)) base.kick[7] = 1;      // Extra kick on beat 8
+  if (rng.chance(0.2)) base.snare[3] = 1;     // Extra snare on beat 4
+  if (rng.chance(0.4)) base.kick[1] = 1;      // Syncopated kick on beat 2
+  if (rng.chance(0.25)) base.kick[5] = 1;     // Extra kick on beat 6
+  if (rng.chance(0.35)) base.snare[1] = 1;    // Ghost snare on beat 2
+
+  // Generate 4-bar variations
+  return {
+    bar1: { ...base },
+    bar2: rng.chance(0.5) ? varyDrumPattern(base, rng) : base,
+    bar3: base,
+    bar4: varyDrumPattern(base, rng)
+  };
+}
+
+/**
+ * Create variation of a drum pattern for B-sections
+ */
+function varyDrumPattern(base, rng) {
+  const varied = {
+    kick: [...base.kick],
+    snare: [...base.snare],
+    hihat: [...base.hihat]
+  };
+
+  // Random modifications
+  if (rng.chance(0.5)) {
+    const pos = rng.int(0, 7);
+    varied.kick[pos] = varied.kick[pos] ? 0 : 1;
+  }
+
+  if (rng.chance(0.3)) {
+    const pos = rng.int(0, 7);
+    varied.snare[pos] = varied.snare[pos] ? 0 : 1;
+  }
+
+  if (rng.chance(0.4)) {
+    // Modify hihat density
+    for (let i = 0; i < 8; i++) {
+      if (rng.chance(0.2)) {
+        varied.hihat[i] = varied.hihat[i] ? 0 : 1;
+      }
+    }
+  }
+
+  return varied;
+}
+
+/**
+ * Generate a unique bass pattern
+ * @param {Object} rng - Random generator
+ * @returns {Array} Array of scale degrees (with null for rests)
+ */
+export function generateBassPattern(rng) {
+  const patterns = [
+    [0, null, null, null, 4, null, null, null],     // Root-fifth
+    [0, 2, null, 3, 4, null, 0, null],              // Walking
+    [0, null, 0, null, 4, null, 3, null],           // Dub style
+    [0, null, null, 2, 0, null, 4, null],           // Psy style
+    [0, null, 4, null, 3, null, 0, null],           // Alternating
+    [0, 0, null, 4, null, 3, null, 0],              // Double root
+    [0, null, 3, null, 4, null, 5, null],           // Full walk
+    [0, null, null, null, 0, null, 4, null],        // Sparse root-fifth
+    [0, 2, 4, null, 3, null, 0, null],              // Arpeggiated
+    [0, null, 4, 4, null, 3, 0, null]               // Dub bounce
+  ];
+  return rng.pick(patterns);
+}
+
+/**
+ * Generate A and B section bass patterns
+ */
+export function generateBassPatternPair(rng) {
+  const sectionA = generateBassPattern(rng);
+
+  // Create section B by varying section A
+  const sectionB = [...sectionA];
+  for (let i = 0; i < sectionB.length; i++) {
+    if (sectionB[i] !== null && rng.chance(0.3)) {
+      // Vary the note
+      sectionB[i] = rng.pick([0, 2, 3, 4, 5]);
+    }
+  }
+
+  return { sectionA, sectionB };
+}
+
+/**
+ * Generate a chord progression
+ * @param {Object} rng - Random generator
+ * @returns {Array} Array of chord root degrees
+ */
+export function generateProgression(rng) {
+  const progressions = [
+    [0, 3, 4, 3],      // I-IV-V-IV
+    [0, 4, 3, 4],      // I-V-IV-V
+    [0, 3, 0, 4],      // I-IV-I-V
+    [0, 5, 3, 4],      // I-VI-IV-V
+    [0, 2, 3, 4],      // I-III-IV-V
+    [0, 3, 5, 4],      // I-IV-VI-V
+    [0, 4, 0, 3],      // I-V-I-IV
+    [0, 3, 5, 3],      // I-IV-VI-IV
+    [0, 1, 4, 0],      // I-II-V-I
+    [0, 4, 5, 3],      // I-V-VI-IV
+    [0, 3, 4, 0],      // I-IV-V-I
+    [0, 5, 4, 3]       // I-VI-V-IV
+  ];
+  return rng.pick(progressions);
+}
+
+/**
+ * Generate a melodic phrase
+ * @param {Object} rng - Random generator
+ * @returns {Object} Phrase with notes and rhythm arrays
+ */
+export function generateMelodicPhrase(rng) {
+  const degrees = [0, 2, 3, 4, 5, 7, 9];  // Scale degrees
+  const phraseLength = rng.int(6, 10);
+
+  const notes = [];
+  const rhythm = [];
+
+  for (let i = 0; i < phraseLength; i++) {
+    if (rng.chance(0.3)) {
+      notes.push(null);  // Rest
+      rhythm.push(0);
+    } else {
+      const octave = rng.pick([0, 7, 14]);
+      notes.push(rng.pick(degrees) + octave);
+
+      // Rhythm values (eighth note counts)
+      const rhythmOptions = [1, 2, 2, 2, 4, 4];
+      rhythm.push(rng.pick(rhythmOptions));
+    }
+  }
+
+  return { notes, rhythm };
+}
+
+/**
+ * Generate complete guitar progression for a character
+ * @param {Object} rng - Random generator
+ * @param {string} character - Track character type
+ * @returns {Array} 4-bar progression array
+ */
+export function generateGuitarProgression(rng, character = 'subaquatic') {
+  const chordTypes = [
+    [0, 2, 4],    // Major
+    [0, 2, 4, 6], // Major 7
+    [0, 2, 3, 5], // Minor
+    [0, 2, 4, 7]  // Add9
+  ];
+
+  // Base progressions by character
+  const baseProgressions = {
+    subaquatic: [0, 0, 3, 4],
+    hazy: [0, 4, 3, 0],
+    ambient: [0, 0, 0, 0],
+    heavy: [0, 1, 0, 1],
+    bright: [0, 3, 4, 3],
+    sacred: [0, 3, 4, 0],
+    hypnotic: [0, 0, 3, 3],
+    psychedelic: [0, 1, 5, 4],
+    driving: [0, 3, 0, 4],
+    vast: [0, 0, 3, 0]
+  };
+
+  const base = baseProgressions[character] || baseProgressions.subaquatic;
+  const chordType = rng.pick(chordTypes);
+
+  // Build 4-bar progression
+  return base.map(rootDegree => {
+    return chordType.map(d => (rootDegree + d) % 7);
+  });
+}
+
+/**
+ * Generate skank pattern for a bar
+ * @param {Object} rng - Random generator
+ * @param {number} barIndex - Bar index (for variation)
+ * @returns {Array} 8-step pattern
+ */
+export function generateSkankPattern(rng, barIndex = 0) {
+  // Even bars: steady offbeats
+  // Odd bars: sparser variation
+  const isEven = barIndex % 2 === 0;
+
+  if (isEven) {
+    return [0, 1, 0, 1, 0, 1, 0, 1];
+  } else {
+    // Random sparse variation
+    return rng.chance(0.5)
+      ? [0, 1, 0, 0, 0, 1, 0, 1]
+      : [0, 1, 0, 1, 0, 0, 0, 1];
+  }
+}
+
+/**
+ * Generate pad chord sequence
+ * @param {Object} rng - Random generator
+ * @param {number} sections - Number of 4-bar sections
+ * @returns {Array} Array of chord degree arrays
+ */
+export function generatePadSequence(rng, sections = 2) {
+  const chords = [];
+
+  for (let section = 0; section < sections; section++) {
+    const isSectionA = section % 2 === 0;
+    const chordType = section % 3;
+
+    if (chordType === 0) {
+      chords.push([0, 2, 4]);  // Major tonic
+    } else if (chordType === 1) {
+      chords.push(isSectionA ? [3, 5, 0] : [4, 6, 1]);  // IV or V
+    } else {
+      chords.push([5, 0, 2]);  // Relative minor
+    }
+  }
+
+  return chords;
+}
+
+/**
+ * Generate a complete rhythmic pattern for a section
+ * Combines drums, bass timing, and melodic hits
+ * @param {Object} rng - Random generator
+ * @param {number} bars - Number of bars
+ * @returns {Object} Combined rhythm pattern
+ */
+export function generateSectionPattern(rng, bars = 4) {
+  const drumPattern = generateDrumPattern(rng);
+  const bassPattern = generateBassPatternPair(rng);
+  const progression = generateProgression(rng);
+  const melodicPhrase = generateMelodicPhrase(rng);
+
+  return {
+    drums: drumPattern,
+    bass: bassPattern,
+    chords: progression,
+    melody: melodicPhrase,
+    bars
+  };
+}

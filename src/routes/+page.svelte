@@ -9,14 +9,19 @@
   import Transport from '$lib/components/Transport.svelte';
   import Knob from '$lib/components/Knob.svelte';
   import AudioVisualizer from '$lib/three/AudioVisualizer.svelte';
+  import FrequencyVisualizer from '$lib/three/FrequencyVisualizer.svelte';
   import DrumSequencer from '$lib/components/DrumSequencer.svelte';
   import Waveform from '$lib/components/Waveform.svelte';
   import SongBuilder from '$lib/components/SongBuilder.svelte';
+  import RadioPlayer from '$lib/components/RadioPlayer.svelte';
+  import AISongGenerator from '$lib/components/AISongGenerator.svelte';
+  import TracksList from '$lib/components/TracksList.svelte';
 
   // Stores
   import {
     selectedTrack, bars, isGenerating, isPlaying, progress,
     audioData, playTime, duration, trackCfg, volumes, psyMode,
+    setCustomTrackConfig,
     initAudioContext, getGainNode, getAudioContext, getSourceNode, setSourceNode, updateAnalyzer
   } from '$lib/stores/audio.js';
 
@@ -34,6 +39,39 @@
   // Song builder state
   let showSongBuilder = false;
   let songGenerating = false;
+
+  // Radio mode state
+  let radioMode = false;
+
+  // AI mode state
+  let aiMode = false;
+
+  // Tracks list state
+  let showTracksList = false;
+
+  function handleAIGenerate(aiConfig) {
+    // Create track config from AI-generated values
+    const config = {
+      ...aiConfig,
+      id: Date.now(),
+      name: aiConfig.name
+    };
+
+    // Set custom track config (this updates trackCfg via the store)
+    setCustomTrackConfig(config);
+
+    // Set bars to match the generated track
+    bars.set(aiConfig.bars);
+
+    // Set the generated audio data
+    audioData.set(aiConfig.audio);
+    audioBuffer = aiConfig.audio;
+    duration.set(aiConfig.duration);
+    showWaveform = true;
+
+    // Get conductor review for the AI-generated track
+    conductorReview = conductReview(config, aiConfig.bars);
+  }
 
   async function handleGenerateSong(tracks, songName) {
     if (songGenerating) return;
@@ -258,6 +296,30 @@
           Song Builder
         </button>
 
+        <!-- AI Mode Toggle -->
+        <button
+          on:click={() => aiMode = !aiMode}
+          class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
+            {aiMode
+              ? 'bg-dub-accent/20 border-dub-accent text-dub-accent'
+              : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
+        >
+          <span class="w-2 h-2 rounded-full {aiMode ? 'bg-dub-accent animate-pulse' : 'bg-dub-muted'}"></span>
+          AI
+        </button>
+
+        <!-- Radio Mode Toggle -->
+        <button
+          on:click={() => radioMode = !radioMode}
+          class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
+            {radioMode
+              ? 'bg-red-500/20 border-red-500 text-red-400'
+              : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
+        >
+          <span class="w-2 h-2 rounded-full {radioMode ? 'bg-red-500 animate-pulse' : 'bg-dub-muted'}"></span>
+          Play Live
+        </button>
+
         <!-- Psy Mode Toggle -->
         <button
           on:click={() => psyMode.update(v => !v)}
@@ -268,6 +330,18 @@
         >
           <span class="w-2 h-2 rounded-full {$psyMode ? 'bg-dub-purple animate-pulse' : 'bg-dub-muted'}"></span>
           Psy Mode
+        </button>
+
+        <!-- Tracks List Toggle -->
+        <button
+          on:click={() => showTracksList = !showTracksList}
+          class="flex items-center gap-2 px-3 py-1.5 rounded border font-mono text-xs uppercase tracking-wider transition-all
+            {showTracksList
+              ? 'bg-dub-gold/20 border-dub-gold text-dub-gold'
+              : 'bg-dub-bg border-dub-border text-dub-muted hover:border-dub-muted'}"
+        >
+          <span class="w-2 h-2 rounded-full {showTracksList ? 'bg-dub-gold' : 'bg-dub-muted'}"></span>
+          Tracks
         </button>
       </div>
     </div>
@@ -284,8 +358,49 @@
       </div>
     {/if}
 
-    <!-- Track Selector -->
-    <TrackSelector />
+    <!-- AI Song Generator (when AI mode is active) -->
+    {#if aiMode}
+      <div class="mb-3" transition:slide>
+        <AISongGenerator psyMode={$psyMode} onGenerate={handleAIGenerate} />
+      </div>
+    {/if}
+
+    <!-- Radio Player (when radio mode is active) -->
+    {#if radioMode}
+      <div class="mb-3" transition:slide>
+        <RadioPlayer psyMode={$psyMode} />
+      </div>
+    {/if}
+
+    <!-- Tracks List (when tracks list mode is active) -->
+    {#if showTracksList}
+      <div class="mb-3" transition:slide>
+        <TracksList
+          onPlay={(track) => {
+            // Stop any current playback first
+            if ($isPlaying) {
+              stopPlayback();
+            }
+            // Load the track data
+            audioData.set(track.audio);
+            audioBuffer = track.audio;
+            duration.set(track.duration);
+            showWaveform = true;
+            // Set the track config
+            setCustomTrackConfig(track);
+            // Auto-start playback after a brief delay to ensure data is loaded
+            setTimeout(() => {
+              startPlayback();
+            }, 50);
+          }}
+        />
+      </div>
+    {/if}
+
+    <!-- Track Selector (hidden in radio or AI mode) -->
+    {#if !radioMode && !aiMode}
+      <TrackSelector />
+    {/if}
 
     <!-- Main Grid: Controls + Visualizer -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
@@ -506,10 +621,12 @@
       </div>
     {/if}
 
-    <!-- Audio Visualizer -->
-    <div class="mb-3">
-      <AudioVisualizer />
-    </div>
+    <!-- Audio Visualizers -->
+    {#if browser}
+      <div class="mb-3">
+        <FrequencyVisualizer />
+      </div>
+    {/if}
 
     <!-- Info Panel -->
     <div class="bg-dub-surface border border-dub-border rounded-lg p-4">
@@ -536,7 +653,11 @@
         </div>
         <div>
           <span class="text-[#555]">Mode:</span>
-          {#if $psyMode}
+          {#if aiMode}
+            <span class="text-dub-accent font-bold">🤖 AI</span>
+          {:else if radioMode}
+            <span class="text-red-400 font-bold">📻 RADIO</span>
+          {:else if $psyMode}
             <span class="text-dub-purple font-bold">PSY v5 🔮</span>
           {:else}
             <span class="text-dub-gold">DUB v5</span>
@@ -544,11 +665,11 @@
         </div>
         <div>
           <span class="text-[#555]">Features:</span>
-          <span class="text-dub-accent">11 instruments · 9 effects · 16-step sequencer · Album mode</span>
+          <span class="text-dub-accent">11 instruments · 9 effects · 16-step sequencer · Album mode {#if radioMode}· Procedural Radio{/if} {#if aiMode}· AI-Powered{/if}</span>
         </div>
         <div>
           <span class="text-[#555]">Render:</span>
-          <span class="text-dub-green">Pure synthesis · Web Worker · Async</span>
+          <span class="text-dub-green">Pure synthesis · Web Worker · Async {#if radioMode}· Seamless crossfade{/if} {#if aiMode}· AI-generated{/if}</span>
         </div>
       </div>
     </div>
